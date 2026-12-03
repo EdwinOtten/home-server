@@ -73,9 +73,13 @@ export NFS_SERVER_ADDR=$(docker inspect -f '{{range.NetworkSettings.Networks}}{{
 echo "NFS server at: $NFS_SERVER_ADDR"
 ```
 
-You can test NFS connectivity by running the command below(should complete successfully if the NFS mount works)
+You can test NFS connectivity by running the command below. The first file
+creation after the NFS server starts can wait for Linux NFSv4's default
+90-second recovery grace period, so leave this foreground command running for
+up to two minutes. `--exit-code-from` propagates the checker's result.
+
 ```bash
-NFS_SERVER_ADDR="$NFS_SERVER_ADDR" docker compose -f nfs-test/docker-compose.yml up
+NFS_SERVER_ADDR="$NFS_SERVER_ADDR" docker compose -f nfs-test/docker-compose.yml up --exit-code-from nfs-checker
 ```
 
 ### Deploying locally (via GitOps)
