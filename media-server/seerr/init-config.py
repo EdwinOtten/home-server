@@ -171,15 +171,15 @@ def configure_jellyfin(api_headers):
             except (TypeError, ValueError):
                 error_message = None
             if (
-                exc.status != 502
+                exc.status not in (401, 502)
                 or error_message != "INVALID_URL"
                 or attempt == JELLYFIN_SETTINGS_RETRIES
             ):
                 raise
             delay = JELLYFIN_SETTINGS_RETRY_DELAY * attempt
             log(
-                "Seerr could not reach Jellyfin while saving settings "
-                f"(502 INVALID_URL); retrying in {delay}s "
+                "Seerr could not validate the Jellyfin settings "
+                f"({exc.status} INVALID_URL); retrying in {delay}s "
                 f"({attempt}/{JELLYFIN_SETTINGS_RETRIES})."
             )
             time.sleep(delay)
