@@ -11,6 +11,41 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
+class ConfigureJellyfinTests(TestCase):
+    @patch.dict("os.environ", {"JELLYFIN_API_KEY": "jellyfin-test-key"})
+    @patch.object(MODULE.time, "sleep")
+    @patch.object(MODULE, "request")
+    def test_retries_temporary_invalid_url_response(self, request, sleep):
+        request.side_effect = [
+            MODULE.HttpRequestError(
+                "POST", "/api/v1/settings/jellyfin", 502, '{"message":"INVALID_URL"}'
+            ),
+            {},
+            {},
+            [],
+        ]
+        headers = {"X-Api-Key": "test-key"}
+
+        MODULE.configure_jellyfin(headers)
+
+        self.assertEqual(request.call_count, 4)
+        sleep.assert_called_once_with(5)
+
+    @patch.dict("os.environ", {"JELLYFIN_API_KEY": "jellyfin-test-key"})
+    @patch.object(MODULE.time, "sleep")
+    @patch.object(MODULE, "request")
+    def test_does_not_retry_other_http_errors(self, request, sleep):
+        request.side_effect = MODULE.HttpRequestError(
+            "POST", "/api/v1/settings/jellyfin", 502, '{"message":"CONNECTION_ERROR"}'
+        )
+
+        with self.assertRaises(MODULE.HttpRequestError):
+            MODULE.configure_jellyfin({"X-Api-Key": "test-key"})
+
+        request.assert_called_once()
+        sleep.assert_not_called()
+
+
 class DefaultPermissionsTests(TestCase):
     @patch.object(MODULE, "request")
     def test_enables_non_4k_requests_and_auto_approval(self, request):

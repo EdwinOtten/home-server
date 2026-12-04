@@ -10,6 +10,15 @@ PREFIX = "[seerr-init]"
 SEERR_URL = os.environ.get("SEERR_URL", "http://seerr:5055").rstrip("/")
 REQUEST_PERMISSION = 32
 AUTO_APPROVE_PERMISSION = 128
+JELLYFIN_SETTINGS_RETRIES = 3
+JELLYFIN_SETTINGS_RETRY_DELAY = 5
+
+
+class HttpRequestError(RuntimeError):
+    def __init__(self, method, path, status, error_body):
+        super().__init__(f"{method} {path} failed: {status} {error_body}")
+        self.status = status
+        self.error_body = error_body
 
 
 def log(msg):
@@ -33,7 +42,7 @@ def request(method, path, payload=None, headers=None, expected=(200,)):
             return json.loads(data)
     except urllib.error.HTTPError as exc:
         error_body = exc.read().decode(errors="ignore")
-        raise RuntimeError(f"{method} {path} failed: {exc.code} {error_body}") from exc
+        raise HttpRequestError(method, path, exc.code, error_body) from exc
 
 
 def api_key_headers():
@@ -137,21 +146,43 @@ def configure_jellyfin(api_headers):
         raise RuntimeError("JELLYFIN_API_KEY must be set.")
 
     log("Configuring Jellyfin in Seerr settings...")
-    request(
-        "POST",
-        "/api/v1/settings/jellyfin",
-        payload={
-            "ip": "jellyfin",
-            "port": 8096,
-            "useSsl": False,
-            "urlBase": "",
-            "externalHostname": "",
-            "jellyfinForgotPasswordUrl": "",
-            "apiKey": jellyfin_api_key,
-        },
-        headers=api_headers,
-        expected=(200,),
-    )
+    payload = {
+        "ip": "jellyfin",
+        "port": 8096,
+        "useSsl": False,
+        "urlBase": "",
+        "externalHostname": "",
+        "jellyfinForgotPasswordUrl": "",
+        "apiKey": jellyfin_api_key,
+    }
+    for attempt in range(1, JELLYFIN_SETTINGS_RETRIES + 1):
+        try:
+            request(
+                "POST",
+                "/api/v1/settings/jellyfin",
+                payload=payload,
+                headers=api_headers,
+                expected=(200,),
+            )
+            break
+        except HttpRequestError as exc:
+            try:
+                error_message = json.loads(exc.error_body).get("message")
+            except (TypeError, ValueError):
+                error_message = None
+            if (
+                exc.status != 502
+                or error_message != "INVALID_URL"
+                or attempt == JELLYFIN_SETTINGS_RETRIES
+            ):
+                raise
+            delay = JELLYFIN_SETTINGS_RETRY_DELAY * attempt
+            log(
+                "Seerr could not reach Jellyfin while saving settings "
+                f"(502 INVALID_URL); retrying in {delay}s "
+                f"({attempt}/{JELLYFIN_SETTINGS_RETRIES})."
+            )
+            time.sleep(delay)
 
     log("Syncing and enabling Jellyfin libraries...")
     request(
