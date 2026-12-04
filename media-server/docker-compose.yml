@@ -515,7 +515,7 @@ services:
     volumes:
       - ./radarr/init-config.py:/opt/radarr/init-config.py:ro
     command: ["sh", "-c", "python3 /opt/radarr/init-config.py && touch /tmp/radarr-init-complete && exec tail -f /dev/null"]
-    restart: on-failure
+    restart: "no"
     healthcheck:
       test: ["CMD-SHELL", "test -f /tmp/radarr-init-complete"]
       interval: 30s
