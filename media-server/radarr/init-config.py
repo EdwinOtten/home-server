@@ -242,7 +242,7 @@ def upsert_jellyfin_notification(api_key, jellyfin_api_key, jellyfin_host, jelly
         if (
             implementation in {"emby", "mediabrowser"}
             or sort_name in {"emby", "mediabrowser"}
-            or "Jellyfin" in name
+            or "jellyfin" in name
         ):
             existing = notification
             break
@@ -287,7 +287,7 @@ def upsert_jellyfin_notification(api_key, jellyfin_api_key, jellyfin_host, jelly
             if (
                 implementation in {"emby", "mediabrowser"}
                 or sort_name in {"emby", "mediabrowser"}
-                or "Jellyfin" in name
+                or "jellyfin" in name
             ):
                 notification_schema = schema
                 break
