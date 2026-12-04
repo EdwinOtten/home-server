@@ -420,7 +420,7 @@ services:
     networks:
       - media-server-network
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8096/health || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8096/System/Info/Public | grep -Eq '\"StartupWizardCompleted\"[[:space:]]*:[[:space:]]*true' && curl -fsS -H 'Authorization: MediaBrowser Token=\"${JELLYFIN_API_KEY:?error}\"' http://localhost:8096/Users >/dev/null || exit 1"]
       interval: 1m
       timeout: 10s
       retries: 3
@@ -497,6 +497,8 @@ services:
     depends_on:
       sonarr:
         condition: service_healthy
+      jellyfin:
+        condition: service_healthy
 
   # Configure Radarr through its API after first start so setup is unattended.
   radarr-init:
@@ -526,6 +528,8 @@ services:
       - media-server-network
     depends_on:
       radarr:
+        condition: service_healthy
+      jellyfin:
         condition: service_healthy
 
   # Configure Seerr through its API after first start so setup is unattended.
