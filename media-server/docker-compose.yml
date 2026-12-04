@@ -485,7 +485,7 @@ services:
     volumes:
       - ./sonarr/init-config.py:/opt/sonarr/init-config.py:ro
     command: ["sh", "-c", "python3 /opt/sonarr/init-config.py && touch /tmp/sonarr-init-complete && exec tail -f /dev/null"]
-    restart: on-failure
+    restart: "no"
     healthcheck:
       test: ["CMD-SHELL", "test -f /tmp/sonarr-init-complete"]
       interval: 30s
