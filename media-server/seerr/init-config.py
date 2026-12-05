@@ -152,6 +152,9 @@ def configure_jellyfin(api_headers):
         "useSsl": False,
         "urlBase": "",
         "externalHostname": "",
+        "externalUrl": os.environ.get(
+            "SEERR_JELLYFIN_EXTERNAL_URL", "http://192.168.1.25:8096"
+        ),
         "jellyfinForgotPasswordUrl": "",
         "apiKey": jellyfin_api_key,
     }

@@ -13,6 +13,14 @@ SPEC.loader.exec_module(MODULE)
 
 class ConfigureJellyfinTests(TestCase):
     @patch.dict("os.environ", {"JELLYFIN_API_KEY": "jellyfin-test-key"})
+    @patch.object(MODULE, "request")
+    def test_configures_jellyfin_external_url(self, request):
+        MODULE.configure_jellyfin({"X-Api-Key": "test-key"})
+
+        payload = request.call_args_list[0].kwargs["payload"]
+        self.assertEqual(payload["externalUrl"], "http://192.168.1.25:8096")
+
+    @patch.dict("os.environ", {"JELLYFIN_API_KEY": "jellyfin-test-key"})
     @patch.object(MODULE.time, "sleep")
     @patch.object(MODULE, "request")
     def test_retries_temporary_invalid_url_response(self, request, sleep):
