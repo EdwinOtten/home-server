@@ -597,7 +597,7 @@ services:
       - /usr/local/bin/backup-state.sh
     restart: "no"
     labels:
-      cd.doco.job.enabled: "true"
+      cd.doco.job.enabled: "false"
       cd.doco.job.schedule: "0 2 * * 1"
       cd.doco.job.execution_mode: "one_off"
       cd.doco.job.skip_running: "true"
