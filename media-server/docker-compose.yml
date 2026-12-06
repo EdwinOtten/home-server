@@ -598,11 +598,12 @@ services:
     restart: "no"
     labels:
       cd.doco.job.enabled: "true"
-      cd.doco.job.schedule: "0 2 * * 0,1"
+      cd.doco.job.schedule: "0 2 * * *"
+      cd.doco.job.timeout: "56m"
       cd.doco.job.execution_mode: "one_off"
       cd.doco.job.skip_running: "true"
       cd.doco.job.notify_on: "none"
-      cd.doco.job.stop_services: "init-folders,sabnzbd,sonarr,radarr,configarr,prowlarr,bazarr,jellyfin,seerr,seerr-init"
+      cd.doco.job.stop_services: "sabnzbd,sonarr,radarr,configarr,prowlarr,bazarr,jellyfin,seerr"
       cd.doco.job.stop_services.timeout: "30"
 
 networks:
