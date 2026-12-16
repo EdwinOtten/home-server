@@ -9,7 +9,7 @@ x-poll-config: &poll-config
 services:
   app:
     container_name: home-server
-    image: ghcr.io/kimdre/doco-cd:latest
+    image: ghcr.io/kimdre/doco-cd:0.141@sha256:491d4b4b9404c81ed98ef7e634b853de4c678e4d6df5444da009fbb85258ac57
     restart: unless-stopped
     ports:
       # - "8888:8888" # Webhook endpoint
