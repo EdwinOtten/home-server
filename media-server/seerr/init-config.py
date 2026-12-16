@@ -13,7 +13,6 @@ AUTO_APPROVE_PERMISSION = 128
 JELLYFIN_SETTINGS_RETRIES = 3
 JELLYFIN_SETTINGS_RETRY_DELAY = 5
 
-
 class HttpRequestError(RuntimeError):
     def __init__(self, method, path, status, error_body):
         super().__init__(f"{method} {path} failed: {status} {error_body}")
