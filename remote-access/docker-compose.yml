@@ -23,7 +23,7 @@ services:
     networks:
       - media-server-network
     healthcheck:
-      test: ["CMD-SHELL", "tailscale status --peers=false --self >/dev/null 2>&1"]
+      test: ["CMD-SHELL", "tailscale status --json 2>/dev/null | grep -q 'BackendState.*Running'"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -53,7 +53,7 @@ services:
     networks:
       - media-server-network
     healthcheck:
-      test: ["CMD-SHELL", "tailscale status --peers=false --self >/dev/null 2>&1"]
+      test: ["CMD-SHELL", "tailscale status --json 2>/dev/null | grep -q 'BackendState.*Running'"]
       interval: 30s
       timeout: 10s
       retries: 3
