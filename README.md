@@ -45,6 +45,67 @@ The monitoring workload uses the separate local `monitoring-state` volume for
 Portainer data. If Tailscale is enabled in the future, it must use a dedicated
 Tailscale volume rather than sharing either workload's volumes.
 
+### Remote-access via Tailscale
+
+The `remote-access` deployment is separate from `media-server` and runs one
+Tailscale sidecar for Jellyfin and one for Seerr. Each sidecar advertises
+Tailnet HTTPS on a separate DNS name while the Jellyfin and Seerr containers
+keep their existing LAN ports `8096` and `5055`.
+
+Create or replace `TS_AUTHKEY` with SOPS:
+
+```bash
+sops edit remote-access/.enc.env
+```
+
+Replace the committed placeholder with a reusable, expiring Tailscale auth key
+from the Tailscale admin console. Reusable keys support local recreation and
+Doco-CD reconciliation; use the shortest practical expiration period and rotate
+the key deliberately. Do not enable ephemeral mode for the deployment nodes,
+and approve the nodes in the Tailnet if device approval is enabled. Store
+`TS_AUTHKEY` only in the encrypted environment file and never pass it on a shell
+command line or put it in a Git commit.
+
+The sidecars use dedicated `remote-access-tailscale-jellyfin-state` and
+`remote-access-tailscale-seerr-state` Docker volumes. These volumes preserve
+their Tailscale identities across container recreation and reconciliation.
+Restore or recreate the volumes if a node identity is lost. `TS_AUTH_ONCE=true`
+remains enabled so normal restarts do not request another login. If state is
+intentionally removed, use a valid reusable key for re-registration.
+
+Jellyfin should be reachable from a Tailnet device at
+`https://<jellyfin-tailnet-dns-name>/`, and Seerr at
+`https://<seerr-tailnet-dns-name>/`. The exact DNS names are reported by
+Tailscale and can be inspected with `tailscale status` inside each sidecar.
+Approve or verify access manually from a second Tailnet device.
+
+Redeploy through Doco-CD after changing the encrypted environment file. For a
+direct local test, decrypt the file to a private temporary dotenv file and
+point Docker Compose at it; for example:
+
+```bash
+(umask 077 && SOPS_AGE_KEY_FILE=$PWD/sops_age_key.txt \
+  sops --decrypt remote-access/.enc.env >/tmp/remote-access.env)
+docker compose --env-file /tmp/remote-access.env \
+  -f remote-access/docker-compose.yml up -d
+```
+
+Remove the direct local deployment with:
+
+```bash
+docker compose --env-file /tmp/remote-access.env \
+  -f remote-access/docker-compose.yml down
+```
+
+The existing local-Doco-CD cleanup still stops the media stack and Doco-CD.
+Remove the dedicated Tailscale volumes only when intentionally unregistering
+and recreating both node identities:
+
+```bash
+docker volume rm remote-access-tailscale-jellyfin-state \
+  remote-access-tailscale-seerr-state
+```
+
 ### Prerequisite: setup local NFS server
 
 To test locally without pushing to GitHub, you need a real NFS server. Use the `itsthenetwork/nfs-server-alpine` image in Docker:
@@ -107,6 +168,7 @@ After testing, and between testing multiple changes, use the commands below to c
 # Stop and remove all media-server containers and its network
 REPO_DIR=$PWD REPO_REF="refs/heads/$(git branch --show-current)" NFS_SERVER_ADDR="$NFS_SERVER_ADDR" LOCAL_VOLUME_LOCATION=/tmp/home-server-data RUN_ONCE=true docker compose down
 LOCAL_VOLUME_LOCATION=/tmp/home-server-data docker compose -f media-server/docker-compose.yml down
+docker compose --env-file /tmp/remote-access.env -f remote-access/docker-compose.yml down
 sudo rm -rf /tmp/home-server-data
 ```
 
