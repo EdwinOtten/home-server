@@ -47,10 +47,11 @@ Tailscale volume rather than sharing either workload's volumes.
 
 ### Remote-access via Tailscale
 
-The `remote-access` deployment is separate from `media-server` and runs one
-Tailscale sidecar for Jellyfin and one for Seerr. Each sidecar advertises
-Tailnet HTTPS on a separate DNS name while the Jellyfin and Seerr containers
-keep their existing LAN ports `8096` and `5055`.
+The `remote-access` deployment is separate from `media-server` and runs a
+generic Tailscale subnet router. It advertises the configured host LAN subnet,
+so any reachable LAN service remains reachable by Tailnet device at its existing
+host address and port. Jellyfin remains available on `192.168.1.25:8096` and
+Seerr on `192.168.1.25:5055`, while both also keep their host-port bindings.
 
 Create or replace `TS_AUTHKEY` with SOPS:
 
@@ -58,26 +59,29 @@ Create or replace `TS_AUTHKEY` with SOPS:
 sops edit remote-access/.enc.env
 ```
 
-Replace the committed placeholder with a reusable, expiring Tailscale auth key
-from the Tailscale admin console. Reusable keys support local recreation and
-Doco-CD reconciliation; use the shortest practical expiration period and rotate
-the key deliberately. Do not enable ephemeral mode for the deployment nodes,
-and approve the nodes in the Tailnet if device approval is enabled. Store
-`TS_AUTHKEY` only in the encrypted environment file and never pass it on a shell
-command line or put it in a Git commit.
+Use a reusable, expiring Tailscale auth key from the Tailscale admin console.
+Reusable keys support local recreation and Doco-CD reconciliation; use the
+shortest practical expiration period and rotate the key deliberately. Do not
+enable ephemeral mode for the deployment node. Store `TS_AUTHKEY` only in the
+encrypted environment file and never pass it on a shell command line or put it
+in a Git commit.
 
-The sidecars use dedicated `remote-access-tailscale-jellyfin-state` and
-`remote-access-tailscale-seerr-state` Docker volumes. These volumes preserve
-their Tailscale identities across container recreation and reconciliation.
-Restore or recreate the volumes if a node identity is lost. `TS_AUTH_ONCE=true`
-remains enabled so normal restarts do not request another login. If state is
-intentionally removed, use a valid reusable key for re-registration.
+The subnet router advertises `192.168.1.0/24` by default through
+`TS_ROUTES`. Set `TS_ROUTES` to the appropriate comma-separated LAN CIDR list
+for a different network. After deployment, approve the advertised subnet route
+in the Tailscale admin console and enable device approval if required.
 
-Jellyfin should be reachable from a Tailnet device at
-`https://<jellyfin-tailnet-dns-name>/`, and Seerr at
-`https://<seerr-tailnet-dns-name>/`. The exact DNS names are reported by
-Tailscale and can be inspected with `tailscale status` inside each sidecar.
-Approve or verify access manually from a second Tailnet device.
+The dedicated `remote-access-tailscale-subnet-router-state` Docker volume
+preserves the Tailnet identity across normal container recreation and
+Doco-CD reconciliation. `TS_AUTH_ONCE=true` prevents routine restarts from
+requesting another login. If state is intentionally removed, use a valid
+reusable key for re-registration.
+
+With the route approved, Tailnet devices can open Jellyfin directly at
+`http://192.168.1.25:8096/` and Seerr at `http://192.168.1.25:5055/` or at the
+Jellyfin/Seerr hostnames used on the LAN. HTTPS requires an additional Tailscale
+Serve or certificate configuration and is not provided by the subnet router.
+Manually verify access from a second Tailnet device.
 
 Redeploy through Doco-CD after changing the encrypted environment file. For a
 direct local test, decrypt the file to a private temporary dotenv file and
@@ -98,12 +102,11 @@ docker compose --env-file /tmp/remote-access.env \
 ```
 
 The existing local-Doco-CD cleanup still stops the media stack and Doco-CD.
-Remove the dedicated Tailscale volumes only when intentionally unregistering
-and recreating both node identities:
+Remove the dedicated Tailscale volume only when intentionally unregistering
+and recreating the node identity:
 
 ```bash
-docker volume rm remote-access-tailscale-jellyfin-state \
-  remote-access-tailscale-seerr-state
+docker volume rm remote-access-tailscale-subnet-router-state
 ```
 
 ### Prerequisite: setup local NFS server

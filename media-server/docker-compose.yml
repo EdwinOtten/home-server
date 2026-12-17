@@ -609,7 +609,6 @@ services:
 
 networks:
   media-server-network:
-    name: media-server-network
     driver: bridge
 
 volumes:
