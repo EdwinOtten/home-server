@@ -22,7 +22,7 @@ services:
       - NET_RAW
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:9002/readyz"]
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:9002/healthz"]
       interval: 10s
       timeout: 10s
       retries: 18
