@@ -45,6 +45,27 @@ The monitoring workload uses the separate local `monitoring-state` volume for
 Portainer data. If Tailscale is enabled in the future, it must use a dedicated
 Tailscale volume rather than sharing either workload's volumes.
 
+### Remote-access via Tailscale
+
+The `remote-access` deployment is separate from `media-server` and runs a
+generic Tailscale subnet router. It advertises the configured host LAN subnet,
+so any reachable LAN service remains reachable by Tailnet device at its existing
+host address and port. Jellyfin remains available on `192.168.1.25:8096` and
+Seerr on `192.168.1.25:5055`, while both also keep their host-port bindings.
+
+The subnet router advertises `192.168.1.0/24` by default through
+`TS_ROUTES`. Set `TS_ROUTES` to the appropriate comma-separated LAN CIDR list
+for a different network. After deployment, approve the advertised subnet route
+in the Tailscale admin console.
+
+With the route approved, Tailnet devices can open Jellyfin directly at
+`http://<tailnet_node_ip>:8096/` and Seerr at `http://<tailnet_node_ip>:5055/`. HTTPS and pretty DNS names per service requires an the implementation of reverse proxy (Caddy) and is not provided by the remote-access deployment.
+
+The dedicated `remote-access-tailscale-subnet-router-state` Docker volume
+preserves the Tailnet identity across normal container recreation and
+Doco-CD reconciliation. `TS_AUTH_ONCE=true` prevents routine restarts from
+requesting another login. If state is intentionally removed, use a valid auth key for re-registration.
+
 ### Prerequisite: setup local NFS server
 
 To test locally without pushing to GitHub, you need a real NFS server. Use the `itsthenetwork/nfs-server-alpine` image in Docker:
@@ -104,9 +125,25 @@ REPO_DIR=$PWD REPO_REF="refs/heads/$(git branch --show-current)" NFS_SERVER_ADDR
 
 After testing, and between testing multiple changes, use the commands below to cleanup 
 ```bash
-# Stop and remove all media-server containers and its network
+
+# Stop and remove home-server container
 REPO_DIR=$PWD REPO_REF="refs/heads/$(git branch --show-current)" NFS_SERVER_ADDR="$NFS_SERVER_ADDR" LOCAL_VOLUME_LOCATION=/tmp/home-server-data RUN_ONCE=true docker compose down
-LOCAL_VOLUME_LOCATION=/tmp/home-server-data docker compose -f media-server/docker-compose.yml down
+docker rm home-server
+
+# Stop and remove containers in remote-access deployment
+docker stop tailscale && docker rm tailscale
+
+# Stop and remove containers in monitoring deployment
+docker stop portainer && docker rm portainer
+
+# Stop and remove containers in media-server deployment
+docker stop sabnzbd sonarr radarr configarr prowlarr bazarr jellyfin seerr init-folders sonarr-init radarr-init seerr-init state-backup
+
+docker rm sabnzbd sonarr radarr configarr prowlarr bazarr jellyfin seerr init-folders sonarr-init radarr-init seerr-init state-backup
+
+docker network rm media-server_media-server-network
+docker volume rm media-server_media-server-media media-server_media-server-state media-server_media-server-state-backups
+
 sudo rm -rf /tmp/home-server-data
 ```
 

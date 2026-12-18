@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://doco.cd/latest/schemas/deploy.schema.json
 name: media-server
 working_dir: media-server/
 timeout: 15m
@@ -6,11 +7,10 @@ compose_files:
 force_recreate: false
 remove_orphans: true
 reconciliation: true
-destroy: false
-destroy_opts:
+destroy:
+  enabled: false
   remove_volumes: false
   remove_images: false
-  remove_dir: false
 env_files:
   - .enc.env
 ---
@@ -19,10 +19,11 @@ working_dir: monitoring/
 compose_files:
   - docker-compose.yml
 reconciliation: true
-
-#---
-#name: tailscale
-#working_dir: tailscale/
-#compose_files:
-#  - docker-compose.yml
-#force_recreate: true
+---
+name: remote-access
+working_dir: remote-access/
+compose_files:
+  - docker-compose.yml
+env_files:
+  - .enc.env
+reconciliation: true
