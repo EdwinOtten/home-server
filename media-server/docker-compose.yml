@@ -574,6 +574,7 @@ services:
         condition: service_healthy
 
   state-backup:
+    container_name: state-backup
     image: debian:bookworm-slim
     environment:
       - TZ=Europe/Amsterdam

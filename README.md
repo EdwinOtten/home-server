@@ -53,61 +53,18 @@ so any reachable LAN service remains reachable by Tailnet device at its existing
 host address and port. Jellyfin remains available on `192.168.1.25:8096` and
 Seerr on `192.168.1.25:5055`, while both also keep their host-port bindings.
 
-Create or replace `TS_AUTHKEY` with SOPS:
-
-```bash
-sops edit remote-access/.enc.env
-```
-
-Use a reusable, expiring Tailscale auth key from the Tailscale admin console.
-Reusable keys support local recreation and Doco-CD reconciliation; use the
-shortest practical expiration period and rotate the key deliberately. Do not
-enable ephemeral mode for the deployment node. Store `TS_AUTHKEY` only in the
-encrypted environment file and never pass it on a shell command line or put it
-in a Git commit.
-
 The subnet router advertises `192.168.1.0/24` by default through
 `TS_ROUTES`. Set `TS_ROUTES` to the appropriate comma-separated LAN CIDR list
 for a different network. After deployment, approve the advertised subnet route
-in the Tailscale admin console and enable device approval if required.
+in the Tailscale admin console.
+
+With the route approved, Tailnet devices can open Jellyfin directly at
+`http://<tailnet_node_ip>:8096/` and Seerr at `http://<tailnet_node_ip>:5055/`. HTTPS and pretty DNS names per service requires an the implementation of reverse proxy (Caddy) and is not provided by the remote-access deployment.
 
 The dedicated `remote-access-tailscale-subnet-router-state` Docker volume
 preserves the Tailnet identity across normal container recreation and
 Doco-CD reconciliation. `TS_AUTH_ONCE=true` prevents routine restarts from
-requesting another login. If state is intentionally removed, use a valid
-reusable key for re-registration.
-
-With the route approved, Tailnet devices can open Jellyfin directly at
-`http://192.168.1.25:8096/` and Seerr at `http://192.168.1.25:5055/` or at the
-Jellyfin/Seerr hostnames used on the LAN. HTTPS requires an additional Tailscale
-Serve or certificate configuration and is not provided by the subnet router.
-Manually verify access from a second Tailnet device.
-
-Redeploy through Doco-CD after changing the encrypted environment file. For a
-direct local test, decrypt the file to a private temporary dotenv file and
-point Docker Compose at it; for example:
-
-```bash
-(umask 077 && SOPS_AGE_KEY_FILE=$PWD/sops_age_key.txt \
-  sops --decrypt remote-access/.enc.env >/tmp/remote-access.env)
-docker compose --env-file /tmp/remote-access.env \
-  -f remote-access/docker-compose.yml up -d
-```
-
-Remove the direct local deployment with:
-
-```bash
-docker compose --env-file /tmp/remote-access.env \
-  -f remote-access/docker-compose.yml down
-```
-
-The existing local-Doco-CD cleanup still stops the media stack and Doco-CD.
-Remove the dedicated Tailscale volume only when intentionally unregistering
-and recreating the node identity:
-
-```bash
-docker volume rm remote-access-tailscale-subnet-router-state
-```
+requesting another login. If state is intentionally removed, use a valid auth key for re-registration.
 
 ### Prerequisite: setup local NFS server
 
@@ -168,10 +125,25 @@ REPO_DIR=$PWD REPO_REF="refs/heads/$(git branch --show-current)" NFS_SERVER_ADDR
 
 After testing, and between testing multiple changes, use the commands below to cleanup 
 ```bash
-# Stop and remove all media-server containers and its network
+
+# Stop and remove home-server container
 REPO_DIR=$PWD REPO_REF="refs/heads/$(git branch --show-current)" NFS_SERVER_ADDR="$NFS_SERVER_ADDR" LOCAL_VOLUME_LOCATION=/tmp/home-server-data RUN_ONCE=true docker compose down
-LOCAL_VOLUME_LOCATION=/tmp/home-server-data docker compose -f media-server/docker-compose.yml down
-docker compose --env-file /tmp/remote-access.env -f remote-access/docker-compose.yml down
+docker rm home-server
+
+# Stop and remove containers in remote-access deployment
+docker stop tailscale && docker rm tailscale
+
+# Stop and remove containers in monitoring deployment
+docker stop portainer && docker rm portainer
+
+# Stop and remove containers in media-server deployment
+docker stop sabnzbd sonarr radarr configarr prowlarr bazarr jellyfin seerr init-folders sonarr-init radarr-init seerr-init state-backup
+
+docker rm sabnzbd sonarr radarr configarr prowlarr bazarr jellyfin seerr init-folders sonarr-init radarr-init seerr-init state-backup
+
+docker network rm media-server_media-server-network
+docker volume rm media-server_media-server-media media-server_media-server-state media-server_media-server-state-backups
+
 sudo rm -rf /tmp/home-server-data
 ```
 

@@ -1,8 +1,8 @@
 services:
-  tailscale-subnet-router:
+  tailscale:
     image: tailscale/tailscale:stable
-    container_name: tailscale-subnet-router
-    hostname: home-server-subnet-router
+    container_name: tailscale
+    hostname: home-server
     network_mode: host
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY:?error}
