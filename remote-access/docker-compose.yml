@@ -7,6 +7,8 @@ services:
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY:?error}
       TS_AUTH_ONCE: "true"
+      TS_ENABLE_HEALTH_CHECK: "true"
+      TS_LOCAL_ADDR_PORT: "[::]:9002"
       TS_STATE_DIR: /var/lib/tailscale
       TS_ROUTES: ${TS_ROUTES:-192.168.1.0/24}
       TS_USERSPACE: "false"
@@ -19,6 +21,8 @@ services:
       - NET_ADMIN
       - NET_RAW
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:9002/readyz"]
 
 volumes:
   tailscale-subnet-router-state:
