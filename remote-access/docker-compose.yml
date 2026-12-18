@@ -23,6 +23,10 @@ services:
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:9002/readyz"]
+      interval: 10s
+      timeout: 10s
+      retries: 18
+      start_period: 1m
 
 volumes:
   tailscale-subnet-router-state:
