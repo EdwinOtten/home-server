@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://doco.cd/latest/schemas/deploy.schema.json
 name: media-server
 working_dir: media-server/
 timeout: 15m
@@ -6,11 +7,10 @@ compose_files:
 force_recreate: false
 remove_orphans: true
 reconciliation: true
-destroy: false
-destroy_opts:
+destroy:
+  enabled: false
   remove_volumes: false
   remove_images: false
-  remove_dir: false
 env_files:
   - .enc.env
 ---
