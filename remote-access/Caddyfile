@@ -1,0 +1,11 @@
+{
+	email info@edwinotten.com
+}
+
+https://seerr.server.edwinotten.com {
+	tls {
+		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+	}
+
+	reverse_proxy seerr:5055
+}

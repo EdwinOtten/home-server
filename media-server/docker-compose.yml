@@ -442,7 +442,7 @@ services:
       - PORT=5055 #optional
       - API_KEY=${SEERR_API_KEY:?error}
     ports:
-      - 5055:5055
+      - 127.0.0.1:5055:5055
     volumes:
       - type: volume
         source: media-server-state
@@ -610,6 +610,7 @@ services:
 
 networks:
   media-server-network:
+    name: media-server-network
     driver: bridge
 
 volumes:
