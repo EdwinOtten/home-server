@@ -72,7 +72,8 @@ direct Jellyfin access at `http://<tailnet_node_ip>:8096/` and can use
 
 The dedicated `remote-access-tailscale-subnet-router-state` Docker volume
 preserves the Tailnet identity across normal container recreation and
-Doco-CD reconciliation. `TS_AUTH_ONCE=true` prevents routine restarts from
+Doco-CD reconciliation, and is included in the remote-access state backups.
+`TS_AUTH_ONCE=true` prevents routine restarts from
 requesting another login. If state is intentionally removed, use a valid auth key for re-registration.
 
 ### Prerequisite: setup local NFS server

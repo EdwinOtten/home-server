@@ -81,6 +81,10 @@ services:
         target: /state/config
         read_only: true
       - type: volume
+        source: tailscale-subnet-router-state
+        target: /state/tailscale
+        read_only: true
+      - type: volume
         source: remote-access-state-backups
         target: /backups
       - ./backup-state.sh:/usr/local/bin/backup-state.sh:ro

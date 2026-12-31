@@ -20,7 +20,7 @@ cleanup() {
 trap cleanup 0
 trap 'exit 1' HUP INT TERM
 
-if [ ! -d "$STATE_ROOT/data" ] || [ ! -d "$STATE_ROOT/config" ]; then
+if [ ! -d "$STATE_ROOT/data" ] || [ ! -d "$STATE_ROOT/config" ] || [ ! -d "$STATE_ROOT/tailscale" ]; then
     log "ERROR: expected state directories are missing under $STATE_ROOT"
     exit 1
 fi
@@ -37,7 +37,7 @@ fi
 
 log "Creating backup archive $final_archive"
 tar --create --gzip --file "$temporary_archive" --preserve-permissions --numeric-owner \
-    --directory "$STATE_ROOT" data config
+    --directory "$STATE_ROOT" data config tailscale
 chmod 600 "$temporary_archive"
 
 log "Verifying backup archive"
