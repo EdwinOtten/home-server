@@ -48,22 +48,32 @@ Tailscale volume rather than sharing either workload's volumes.
 ### Remote-access via Tailscale
 
 The `remote-access` deployment is separate from `media-server` and runs a
-generic Tailscale subnet router. It advertises the configured host LAN subnet,
-so any reachable LAN service remains reachable by Tailnet device at its existing
-host address and port. Jellyfin remains available on `192.168.1.25:8096` and
-Seerr on `192.168.1.25:5055`, while both also keep their host-port bindings.
+generic Tailscale subnet router, Caddy, and CoreDNS.
 
 The subnet router advertises `192.168.1.0/24` by default through
 `TS_ROUTES`. Set `TS_ROUTES` to the appropriate comma-separated LAN CIDR list
 for a different network. After deployment, approve the advertised subnet route
 in the Tailscale admin console.
 
-With the route approved, Tailnet devices can open Jellyfin directly at
-`http://<tailnet_node_ip>:8096/` and Seerr at `http://<tailnet_node_ip>:5055/`. HTTPS and pretty DNS names per service requires an the implementation of reverse proxy (Caddy) and is not provided by the remote-access deployment.
+CoreDNS serves wildcard DNS for `*.server.edwinotten.com` and forwards all
+other queries directly to DNS.SB resolvers (`185.222.222.222` and
+`45.11.45.11`). Configure the router to advertise CoreDNS to LAN clients, and
+configure Tailnet split-DNS for `server.edwinotten.com` to use this CoreDNS
+instance over Tailscale.
+
+Caddy terminates HTTPS for `https://seerr.server.edwinotten.com`, uses
+Cloudflare DNS-01 challenge support, and reverse proxies to Seerr on the
+shared `media-server-network`. Caddy binds ports 80/443 only on
+`192.168.1.25`, and CoreDNS binds DNS (TCP/UDP 53) only on `192.168.1.25`.
+
+With the subnet route and split DNS configured, Tailnet devices can keep using
+direct Jellyfin access at `http://<tailnet_node_ip>:8096/` and can use
+`https://seerr.server.edwinotten.com` for Seerr.
 
 The dedicated `remote-access-tailscale-subnet-router-state` Docker volume
 preserves the Tailnet identity across normal container recreation and
-Doco-CD reconciliation. `TS_AUTH_ONCE=true` prevents routine restarts from
+Doco-CD reconciliation, and is included in the remote-access state backups.
+`TS_AUTH_ONCE=true` prevents routine restarts from
 requesting another login. If state is intentionally removed, use a valid auth key for re-registration.
 
 ### Prerequisite: setup local NFS server
@@ -74,7 +84,8 @@ To test locally without pushing to GitHub, you need a real NFS server. Use the `
 # Create the export paths the stack expects
 rm -r /tmp/nfs-root/volume2/home-server-storage
 mkdir -p /tmp/nfs-root/volume2/home-server-storage/media-server-media \
-  /tmp/nfs-root/volume2/home-server-storage/media-server-state-backups
+  /tmp/nfs-root/volume2/home-server-storage/media-server-state-backups \
+  /tmp/nfs-root/volume2/home-server-storage/remote-access-state-backups
 
 # Remove NFS server if already running
 docker ps -a | grep nfs-server && docker stop nfs-server && docker rm nfs-server
@@ -131,7 +142,8 @@ REPO_DIR=$PWD REPO_REF="refs/heads/$(git branch --show-current)" NFS_SERVER_ADDR
 docker rm home-server
 
 # Stop and remove containers in remote-access deployment
-docker stop tailscale && docker rm tailscale
+docker stop tailscale caddy coredns remote-access-state-backup
+docker rm tailscale caddy coredns remote-access-state-backup
 
 # Stop and remove containers in monitoring deployment
 docker stop portainer && docker rm portainer
@@ -141,8 +153,9 @@ docker stop sabnzbd sonarr radarr configarr prowlarr bazarr jellyfin seerr init-
 
 docker rm sabnzbd sonarr radarr configarr prowlarr bazarr jellyfin seerr init-folders sonarr-init radarr-init seerr-init state-backup
 
-docker network rm media-server_media-server-network
+docker network rm media-server-network
 docker volume rm media-server_media-server-media media-server_media-server-state media-server_media-server-state-backups
+docker volume rm remote-access-caddy-data remote-access-caddy-config remote-access-state-backups remote-access-tailscale-subnet-router-state
 
 sudo rm -rf /tmp/home-server-data
 ```

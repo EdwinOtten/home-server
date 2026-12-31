@@ -28,6 +28,100 @@ services:
       retries: 18
       start_period: 1m
 
+  caddy:
+    image: caddy-dns/cloudflare:2.9.1
+    container_name: caddy
+    init: true
+    environment:
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-dummy-cloudflare-api-token}
+    ports:
+      - 192.168.1.25:80:80
+      - 192.168.1.25:443:443
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - type: volume
+        source: caddy-data
+        target: /data
+      - type: volume
+        source: caddy-config
+        target: /config
+    networks:
+      - media-server-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "caddy", "validate", "--config", "/etc/caddy/Caddyfile"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  coredns:
+    image: coredns/coredns:1.12.0
+    container_name: coredns
+    command: ["-conf", "/etc/coredns/Corefile"]
+    ports:
+      - 192.168.1.25:53:53/udp
+      - 192.168.1.25:53:53/tcp
+    volumes:
+      - ./Corefile:/etc/coredns/Corefile:ro
+    restart: unless-stopped
+
+  state-backup:
+    container_name: remote-access-state-backup
+    image: debian:bookworm-slim
+    environment:
+      - TZ=Europe/Amsterdam
+    volumes:
+      - type: volume
+        source: caddy-data
+        target: /state/data
+        read_only: true
+      - type: volume
+        source: caddy-config
+        target: /state/config
+        read_only: true
+      - type: volume
+        source: tailscale-subnet-router-state
+        target: /state/tailscale
+        read_only: true
+      - type: volume
+        source: remote-access-state-backups
+        target: /backups
+      - ./backup-state.sh:/usr/local/bin/backup-state.sh:ro
+    command:
+      - timeout
+      - --signal=TERM
+      - --kill-after=1m
+      - 55m
+      - /bin/sh
+      - /usr/local/bin/backup-state.sh
+    restart: "no"
+    labels:
+      cd.doco.job.enabled: "true"
+      cd.doco.job.schedule: "5 3 * * *"
+      cd.doco.job.timeout: "56m"
+      cd.doco.job.execution_mode: "one_off"
+      cd.doco.job.skip_running: "true"
+      cd.doco.job.notify_on: "none"
+      cd.doco.job.stop_services: "caddy,coredns"
+      cd.doco.job.stop_services.timeout: "30"
+
 volumes:
   tailscale-subnet-router-state:
     name: remote-access-tailscale-subnet-router-state
+  caddy-data:
+    name: remote-access-caddy-data
+  caddy-config:
+    name: remote-access-caddy-config
+  remote-access-state-backups:
+    name: remote-access-state-backups
+    driver: local
+    driver_opts:
+      type: nfs
+      o: addr=${NFS_SERVER_ADDR:?NFS_SERVER_ADDR must be set},nfsvers=4,rw
+      device: ":/volume2/home-server-storage/remote-access-state-backups"
+
+networks:
+  media-server-network:
+    external: true
+    name: media-server-network
